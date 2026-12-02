@@ -35,5 +35,7 @@ From the competition kit directory:
 node cli/makefun.mjs grade-local --kit . --bot <this repo> --driver process
 ```
 
-Dev-window result (v2): net PnL **+$6.32**, **26 trades**, max drawdown **0.4%**
-(passes the dev gate with margin and clears the 20-trade bar).
+Dev-window result (v2, `grade-local --driver process`): net PnL **+$6.41**,
+**26 trades**, max drawdown **0.41%**, win rate 53.8%, 0 rejected orders
+(passes the dev gate with margin and clears the 20-trade bar; v1 graded
+identically — the v2 drawdown guard never triggers on the dev window).
