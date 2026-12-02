@@ -7,6 +7,15 @@
 //          Buy SIZE_USDC (capped by cash and the 50%-of-equity position cap).
 //   Exit (whole position): +TARGET_BPS above net cost, -STOP_BPS below it,
 //          or held MAX_HOLD_BARS bars.
+//   Risk guard (v2): new entries halt while equity is more than
+//          HALT_DD_BPS below its peak this run (exits still run). On the dev
+//          window the guard never triggers (max drawdown 0.4%); it only caps
+//          the tail risk of a relentless down day on the race window, where
+//          a drawdown over 25% would rank the entry below every compliant
+//          one. A trend filter was tested and rejected: dips below the long
+//          EMA are exactly the trades that make money here (the edge is
+//          counter-trend at the 1-2 h scale), so filtering them out leaves
+//          0-6 trades and no profit.
 //
 // Why: on the dev window 1-minute returns are strongly mean-reverting
 // (a 15-minute up-move over 50 bps reverses -12 bps in the next 15 minutes),
@@ -40,6 +49,8 @@ const MAX_SLIPPAGE_BPS = 100;
 /** Trading hours, UTC (bar close time): pre-market through the US session. */
 const TRADE_START_HOUR = 9;
 const TRADE_END_HOUR = 21;
+/** Halt new entries while equity is this far below its peak (basis points). */
+const HALT_DD_BPS = 500;
 
 interface Series {
   /** The EMA of the symbol's closes, seeded with its first close. */
@@ -51,6 +62,8 @@ interface Series {
 }
 
 const series = new Map<string, Series>();
+/** Peak equity this run (micro-USDC), for the drawdown guard. */
+let peakEquity = 0n;
 
 function getSeries(symbol: string): Series {
   let s = series.get(symbol);
@@ -96,6 +109,10 @@ await runBars({
     }
     if (state.warmingUp) return [];
 
+    // Drawdown guard: ratchet the peak, halt new entries past the halt line.
+    if (state.equity > peakEquity) peakEquity = state.equity;
+    const halted = peakEquity > 0n && state.equity * BPS < peakEquity * (BPS - BigInt(HALT_DD_BPS));
+
     const { caps, fees } = state.hello;
     const hour = new Date(batch.t).getUTCHours();
     const active = hour >= TRADE_START_HOUR && hour < TRADE_END_HOUR;
@@ -125,8 +142,9 @@ await runBars({
         continue;
       }
 
-      // Entry: a close at least DIP_BPS below the EMA, in active hours.
-      if (!active || s.ema === null) continue;
+      // Entry: a close at least DIP_BPS below the EMA, in active hours,
+      // and not halted by the drawdown guard.
+      if (halted || !active || s.ema === null) continue;
       if (Number(close) >= s.ema * (1 - DIP_BPS / 10_000)) continue;
       let slice = SIZE_USDC;
       const byWeight = state.weightRoom(symbol);

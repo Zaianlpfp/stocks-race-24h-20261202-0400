@@ -74,7 +74,13 @@ exit whole position at +T bps vs net cost, −S bps, or after H bars.
 Rejected: scalp overlays on shallow dips (D=25, +$100: −$4.74 on 65
 trades — shallow dips do not revert enough to cover costs); laddered
 second entries (worse); 24 h trading (overnight noise); breakout entries
-(all negative).
+(all negative); trailing stops (+$6.32 → +$0.26–1.60: positions that run
+to +60 bps usually go on to +120 bps, trailing cuts them early);
+stop-loss cooldowns (+$6.32 → +$0.48: re-buys after a stop are
+profitable — the dip keeps reverting); a long-trend filter (buy only
+above EMA(120): 2 trades, −$0.30 — the money-making dips ARE the
+counter-trend pullbacks); hold caps other than 60 bars (45: +$4.55,
+75: +$6.05, 90: +$4.43).
 
 Half-split robustness of the chosen config: first half (04:00–16:00 UTC)
 +$5.80 / 20 trades; second half (16:00–04:00 UTC) −$0.76 / 6 trades.
@@ -101,3 +107,12 @@ DIP_BPS=31, TARGET_BPS=120, STOP_BPS=30, MAX_HOLD_BARS=60, EMA_SPAN=15,
 SIZE=$250, MAX_SLIPPAGE_BPS=100, trading hours 09:00–21:00 UTC.
 Deterministic: no clock, no environment, no randomness; EMA seeded with
 the first close; decisions only on symbols with a bar in the batch.
+
+### v2 revision (drawdown guard)
+
+Added in v2: new entries halt while equity is more than 500 bps (5%)
+below its peak this run; exits are unaffected. The guard never triggers
+on the dev window (max drawdown 0.4%), so the dev grade is unchanged;
+it only caps tail risk on the race window, where a drawdown over 25%
+would rank the entry below every compliant one. Verified by re-grading
+v2 on the dev window (see README).
